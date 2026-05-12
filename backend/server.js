@@ -2,6 +2,8 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const compression = require('compression');
+const path = require('path');
+const fs = require('fs');
 const { generalLimiter, authLimiter, aiLimiter, uploadLimiter } = require('./middleware/rateLimiter');
 const { securityHeaders, apiCacheControl } = require('./middleware/cacheControl');
 
@@ -173,6 +175,18 @@ app.get('/api/health', async (req, res) => {
     uptime: process.uptime()
   });
 });
+
+// Serve frontend static files (if built) and provide SPA fallback for non-API routes.
+// This allows direct access / refresh on client-side routes like /login and /signup.
+const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(frontendDist)) {
+  app.use(express.static(frontendDist));
+  app.get('*', (req, res, next) => {
+    // Let API and internal utility routes continue to their handlers
+    if (req.path.startsWith('/api') || req.path.startsWith('/db-viewer')) return next();
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+}
 
 const port = process.env.PORT || 3002;
 
